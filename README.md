@@ -9,7 +9,7 @@ Benchmark **decision models** (Jev, Laya, any `/decisions`-style API) against **
 ## Quick start
 
 ```bash
-git clone https://github.com/matinsenpai/decision-arena
+git clone https://github.com/MatinSenPai/decision-arena
 cd decision-arena
 python3 -m arena demo
 ```

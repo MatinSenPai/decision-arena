@@ -1,0 +1,18 @@
+{
+  "name": "decision-arena",
+  "version": "0.2.0",
+  "description": "Benchmark decision models (Jev, Laya) against LLMs on your own questions: accuracy, speed, cost. Local web app, zero runtime dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:MatinSenPai/decision-arena",
+  "engines": { "node": ">=24.2" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test test/",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

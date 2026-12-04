@@ -81,7 +81,7 @@ def page(summary, rows, items, meta):
 <title>Decision Arena: {html.escape(meta['dataset'])}</title>
 <style>
 :root{{--bg:#0e0f12;--fg:#e9e7e1;--mute:#8d8a83;--line:#26272c;--dec:#f2b134;--llm:#6aa8ff;--ok:#5fcf8a;--no:#ff6b5f}}
-@media (prefers-color-scheme:light){{:root{{--bg:#f7f5f0;--fg:#1b1b1d;--mute:#6c6a64;--line:#e0ddd5;--dec:#b77800;--llm:#2a64c9;--ok:#1f8a4c;--no:#c8372d}}}}
+@media (prefers-color-scheme:light){{:root{{--bg:#f5f6f8;--fg:#1b1b1d;--mute:#5c5e66;--line:#dfe1e6;--dec:#b77800;--llm:#2a64c9;--ok:#17703d;--no:#c8372d}}}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}}
 main{{max-width:1080px;margin:0 auto;padding:48px 24px 80px}}
 h1{{font-size:clamp(28px,4vw,44px);letter-spacing:-.02em;margin:0 0 6px}}.sub{{color:var(--mute);margin:0 0 36px}}

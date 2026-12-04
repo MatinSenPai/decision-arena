@@ -3,6 +3,7 @@ import { $, $$, LOGO, icon } from "./ui.ts";
 import * as runPage from "./run.ts";
 import * as resultsPage from "./results.ts";
 import * as modelsPage from "./models.ts";
+import * as questionsPage from "./questions.ts";
 
 type Cleanup = void | (() => void);
 const ROUTES: [RegExp, string, (main: HTMLElement, m: RegExpMatchArray) => Promise<Cleanup> | Cleanup][] = [
@@ -10,6 +11,8 @@ const ROUTES: [RegExp, string, (main: HTMLElement, m: RegExpMatchArray) => Promi
   [/^#\/runs$/, "runs", main => resultsPage.renderList(main)],
   [/^#\/runs\/([\w.-]+)$/, "runs", (main, m) => resultsPage.render(main, m[1])],
   [/^#\/models$/, "models", main => modelsPage.render(main)],
+  [/^#\/questions$/, "questions", main => questionsPage.render(main)],
+  [/^#\/questions\/([\w.-]+)$/, "questions", (main, m) => questionsPage.render(main, m[1])],
 ];
 
 let cleanup: Cleanup;

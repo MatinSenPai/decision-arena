@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.ARENA_DATA = mkdtempSync(join(tmpdir(), "arena-test-"));
+process.env.ARENA_DATASETS = mkdtempSync(join(tmpdir(), "arena-sets-"));
 const { ask, parseLLMAnswer, demoGuess } = await import("../src/providers.ts");
-const { parseDataset, percentile, runAll, summarize } = await import("../src/bench.ts");
+const { extractObjects, parseDataset, percentile, runAll, summarize } = await import("../src/bench.ts");
 const { server } = await import("../src/server.ts");
 import type { Connection, Item, ModelConfig, RunMeta } from "../src/types.ts";
 
@@ -102,6 +103,13 @@ test("parseDataset: JSONL and arrays, with clear errors", () => {
   assert.throws(() => parseDataset(JSON.stringify({ text: "t", options: { a: "A", b: "B" }, answer: "c" }), "x"), /item 1: answer "c"/);
   assert.throws(() => parseDataset(JSON.stringify({ text: "t", type: "noul", options: { a: "A", b: "B" }, answer: "a" }), "x"), /true and false/);
   assert.throws(() => parseDataset("{bad", "x"), /line 1/);
+  assert.deepEqual(parseDataset("  \n", "x"), []);
+});
+
+test("extractObjects salvages objects from fenced, wrapped or cut-off LLM output", () => {
+  assert.deepEqual(extractObjects('```json\n[{"a":1}]\n```'), [{ a: 1 }]);
+  assert.deepEqual(extractObjects('{"items":[{"a":1},{"a":2}]}'), [{ a: 1 }, { a: 2 }]);
+  assert.deepEqual(extractObjects('Here: [{"a":"}"}, {"a":2}, {"a":'), [{ a: "}" }, { a: 2 }]);
 });
 
 test("summary: errors count as wrong, mixed currencies are not summed", async () => {
@@ -147,4 +155,37 @@ test("server: keys are write-only, cross-site writes and foreign hosts refused",
   const foreign = await new Promise<number>(r => request(url + "settings", { headers: { Host: "evil.example" } }, res => r(res.statusCode!)).end());
   assert.equal(foreign, 403);
   assert.equal((await fetch(url.replace("/api/", "/../src/store.ts"))).status, 404);
+});
+
+test("server: question sets, try, generate, and empty sets can't run", async () => {
+  const url = `http://127.0.0.1:${(server.address() as any).port}/api/`;
+  const call = async (path: string, method: string, body?: unknown) => {
+    const r = await fetch(url + path, { method, headers: { "X-Arena": "1", "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, data: await r.json() };
+  };
+  await call("settings", "PUT", { connections: [{ id: "demo", preset: "demo", label: "Demo", baseUrl: "demo://" }], models: [
+    { id: "dd", name: "DD", connection: "demo", kind: "decision", model: "demo-decision" },
+    { id: "dl", name: "DL", connection: "demo", kind: "chat", model: "demo-llm" }] });
+
+  const made = await call("datasets", "POST", { name: "My Set", text: "" });
+  assert.equal(made.status, 200);
+  const file = made.data.file;
+  assert.equal((await call("datasets", "POST", { name: "My Set", text: "" })).data.file === file, false, "never overwrites");
+  assert.match((await call("runs", "POST", { dataset: file, models: ["dd"] })).data.error, /no questions/);
+
+  assert.equal((await call(`datasets/${file}`, "PUT", { items: [item, item] })).status, 400, "duplicate ids refused");
+  assert.equal((await call(`datasets/${file}`, "PUT", { items: [item] })).status, 200);
+  assert.equal((await call(`datasets/${file}`, "GET")).data[0].answer, "billing");
+
+  const tried = await call("try", "POST", { item, models: ["dd", "dl"] });
+  assert.deepEqual(tried.data.map((t: any) => t.model), ["dd", "dl"]);
+  assert.ok(tried.data.every((t: any) => t.error === null));
+
+  assert.equal((await call("generate", "POST", { model: "dd", prompt: "x" })).status, 400, "decision models can't write questions");
+  const gen = await call("generate", "POST", { model: "dl", prompt: "support tickets", count: 3 });
+  assert.equal(gen.status, 200);
+  assert.ok(gen.data.items.length > 0);
+
+  assert.equal((await call(`datasets/${file}`, "DELETE")).status, 200);
+  assert.equal((await call("datasets", "GET")).data.some((d: any) => d.name === file), false);
 });

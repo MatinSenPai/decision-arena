@@ -12,7 +12,6 @@ export function parseDataset(text: string, name: string): Item[] {
       try { return JSON.parse(l); } catch (e) { throw new Error(`line ${i + 1}: ${(e as Error).message}`); }
     });
   }
-  if (!raw.length) throw new Error("no items");
   const ids = new Set<string>();
   return raw.map((x, i) => {
     const it = validateItem(x, `${name}-${String(i + 1).padStart(3, "0")}`);
@@ -21,6 +20,29 @@ export function parseDataset(text: string, name: string): Item[] {
     ids.add(it.item.id);
     return it.item;
   });
+}
+
+/** Pulls question objects out of model output or a messy paste: a JSON array (even one cut off mid-way), JSONL, or loose objects. */
+export function extractObjects(text: string): unknown[] {
+  const t = text.replace(/```(?:json)?/g, "").trim();
+  try {
+    const v = JSON.parse(t);
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === "object") return Array.isArray((v as any).items) ? (v as any).items : [v];
+  } catch { /* fall through to the scan */ }
+  const out: unknown[] = [];
+  let depth = 0, inStr = false, esc = false, start = -1;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === "{") { if (depth++ === 0) start = i; }
+    else if (c === "}" && depth > 0 && --depth === 0 && start >= 0) {
+      try { out.push(JSON.parse(t.slice(start, i + 1))); } catch { /* skip a broken object */ }
+      start = -1;
+    }
+  }
+  return out;
 }
 
 export function validateItem(x: any, fallbackId: string): { ok: true; item: Item } | { ok: false; reason: string } {

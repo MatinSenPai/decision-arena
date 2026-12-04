@@ -4,7 +4,7 @@ import { summarize } from "../src/bench.ts";
 import { $, $$, api, busy, esc, fmtCost, fmtDate, fmtMs, fmtPct, icon, kindBadge, toast } from "./ui.ts";
 
 const statusBadge = (s: RunMeta["status"]) =>
-  s === "running" ? `<span class="badge run">Running</span>` : s === "done" ? `<span class="badge ok">${icon("check")}Done</span>`
+  s === "running" ? `<span class="badge run">Running</span>` : s === "done" ? `<span class="badge ok">Done</span>`
     : s === "stopped" ? `<span class="badge warn">Stopped</span>` : `<span class="badge bad">${icon("alert")}Failed</span>`;
 
 // ── history
@@ -12,7 +12,7 @@ export async function renderList(main: HTMLElement) {
   const runs = await api<RunMeta[]>("runs");
   main.innerHTML = `
   <div class="page-head"><div><h1>Results</h1><p>Every run is saved in <code>data/runs/</code>, so you can come back to it later.</p></div>
-    <a class="btn primary" href="#/run">${icon("play")}New run</a></div>
+    <a class="btn primary" href="#/run">New run</a></div>
   <section class="card">${runs.length ? `<div class="table-wrap"><table>
     <thead><tr><th>When</th><th>Dataset</th><th>Models</th><th>Status</th><th class="r"><span class="sr">Open</span></th></tr></thead>
     <tbody>${runs.map(r => `<tr>
@@ -20,8 +20,8 @@ export async function renderList(main: HTMLElement) {
       <td class="mono">${esc(r.dataset)} <span class="muted">· ${r.total}</span></td>
       <td>${r.models.map(m => esc(m.name)).join(", ")}</td>
       <td>${statusBadge(r.status)}</td>
-      <td class="r"><a class="btn sm" href="#/runs/${esc(r.id)}">Open${icon("chevron")}</a></td></tr>`).join("")}</tbody></table></div>`
-    : `<div class="empty">${icon("target")}<p>No runs yet.</p><a class="btn primary" href="#/run">${icon("play")}Start your first run</a></div>`}</section>`;
+      <td class="r"><a class="btn sm" href="#/runs/${esc(r.id)}">Open</a></td></tr>`).join("")}</tbody></table></div>`
+    : `<div class="empty"><p>No runs yet.</p><a class="btn primary" href="#/run">Start your first run</a></div>`}</section>`;
 }
 
 // ── one run
@@ -81,8 +81,8 @@ function drawHead() {
       <h1><span class="mono">${esc(m.dataset)}</span></h1>
       <p>${m.total} questions · ${m.models.length} models · ${esc(fmtDate(m.started))}${m.error ? ` · ${esc(m.error)}` : ""}</p></div>
     <div class="row">
-      ${m.status === "running" ? `<button class="btn danger" id="stop" type="button">${icon("stop")}Stop</button>` : `<a class="btn" href="#/run">${icon("refresh")}Run again</a>`}
-      <button class="btn" id="md" type="button">${icon("copy")}Copy as Markdown</button>
+      ${m.status === "running" ? `<button class="btn danger" id="stop" type="button">Stop</button>` : `<a class="btn" href="#/run">Run again</a>`}
+      <button class="btn" id="md" type="button">Copy as Markdown</button>
       <button class="btn ghost icon-only" id="dl" type="button" aria-label="Download results as JSON" title="Download results as JSON">${icon("download")}</button>
     </div></div>`;
   $("#stop")?.addEventListener("click", e => busy(e.currentTarget as HTMLButtonElement, () => api(`runs/${d.meta.id}/stop`, { body: {} })));
@@ -113,7 +113,7 @@ function drawLive() {
         </div></div><div class="card-body">${hbars()}</div></section>
     </div>
     <section class="card" aria-labelledby="h-lb"><div class="card-head"><h2 id="h-lb">Leaderboard</h2><p>Errors count as wrong answers. Latency is measured from this computer, network included.</p></div>${leaderboard()}</section>`
-    : `<section class="card"><div class="empty">${icon("clock")}<p>Waiting for the first answers…</p></div></section>`}`;
+    : `<section class="card"><div class="empty"><p>Waiting for the first answers…</p></div></section>`}`;
   for (const r of $$<HTMLInputElement>('input[name="metric"]')) r.addEventListener("change", () => { metric = r.value as typeof metric; drawLive(); $<HTMLInputElement>(`input[name="metric"][value="${metric}"]`).focus(); });
   for (const b of $$<HTMLButtonElement>("button.sorter")) b.addEventListener("click", () => {
     const k = b.dataset.key as keyof ModelSummary;
@@ -147,9 +147,9 @@ function verdicts() {
     const v = s.filter(x => x[k] != null).sort((a, b) => ((a[k] as number) - (b[k] as number)) * (lower ? 1 : -1));
     return [v[0], v[1]] as const;
   };
-  const card = (ic: string, label: string, w: ModelSummary | undefined, val: string, delta: string) => `<section class="card verdict">
-    <div class="label">${icon(ic)}${label}</div>
-    ${w ? `<div class="who">${esc(w.name)} ${kindBadge(w.kind)}</div><div class="val">${val}</div><div class="delta">${delta}</div>`
+  const card = (_ic: string, label: string, w: ModelSummary | undefined, val: string, delta: string) => `<section class="verdict">
+    <div class="label">${label}</div>
+    ${w ? `<div class="val">${val}</div><div class="who">${esc(w.name)} ${kindBadge(w.kind)}</div><div class="delta">${delta}</div>`
         : `<div class="who muted">Not available</div><div class="delta">${delta}</div>`}</section>`;
   const [a1, a2] = best("accuracy", false);
   const [f1, f2] = best("p50", true);
@@ -164,8 +164,7 @@ function verdicts() {
   </div>`;
 }
 
-const legend = () => `<div class="legend"><span><span class="mark" style="background:var(--decision);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"></span>Decision model</span>
-  <span><span class="mark" style="background:var(--llm);border-radius:50%"></span>LLM</span></div>`;
+const legend = () => `<div class="legend"><span><span class="mark kind-decision"></span>Decision model</span><span><span class="mark kind-chat"></span>LLM</span></div>`;
 
 function scatter() {
   const pts = d.summary.filter(x => x.p50 != null);
@@ -180,10 +179,10 @@ function scatter() {
   // nudge labels apart so close points stay readable
   const placed = pts.map(p => ({ p, cx: x(p.p50!), cy: y(p.accuracy), ly: y(p.accuracy) + 4 })).sort((a, b) => a.cy - b.cy);
   for (let i = 1; i < placed.length; i++) if (Math.abs(placed[i].ly - placed[i - 1].ly) < 16 && Math.abs(placed[i].cx - placed[i - 1].cx) < 160) placed[i].ly = placed[i - 1].ly + 16;
+  const leadId = [...pts].sort((a, b) => b.accuracy - a.accuracy || a.p50! - b.p50!)[0].id;
   const summary = pts.map(p => `${p.name}: ${fmtPct(p.accuracy)}, ${fmtMs(p.p50)}`).join("; ");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Accuracy against median latency. ${esc(summary)}">
-    <rect class="zone" x="${L}" y="${T}" width="${(W - L - R) / 2}" height="${(H - T - B) / 2}" rx="4"/>
-    <text class="zone-label" x="${L + 10}" y="${T + 18}">FASTER + MORE ACCURATE</text>
+    <text class="zone-label" x="${L + 8}" y="${T + 14}">↖ faster and more accurate</text>
     <g class="grid">${[0, .25, .5, .75, 1].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}
       ${ticks.map(t => `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke-dasharray="2 4"/>`).join("")}</g>
     <g class="axis">${[0, .25, .5, .75, 1].map(v => `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join("")}
@@ -192,11 +191,12 @@ function scatter() {
     <text class="axis-label" transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Accuracy →</text>
     ${placed.map(({ p, cx, cy, ly }) => {
       const right = cx > W - 170;
+      const lead = p.id === leadId ? " lead" : "";
       const shape = p.kind === "decision"
-        ? `<path class="pt kind-decision" d="M${cx} ${cy - 9}L${cx + 9} ${cy}L${cx} ${cy + 9}L${cx - 9} ${cy}Z"/>`
-        : `<circle class="pt kind-chat" cx="${cx}" cy="${cy}" r="7.5"/>`;
+        ? `<path class="pt kind-decision${lead}" d="M${cx} ${cy - 9}L${cx + 9} ${cy}L${cx} ${cy + 9}L${cx - 9} ${cy}Z"/>`
+        : `<circle class="pt kind-chat${lead}" cx="${cx}" cy="${cy}" r="7.5"/>`;
       return `<g><title>${esc(p.name)}: ${fmtPct(p.accuracy)} accurate, ${fmtMs(p.p50)} median</title>${shape}
-        <text class="pt-label" x="${right ? cx - 14 : cx + 14}" y="${ly}" text-anchor="${right ? "end" : "start"}">${esc(p.name)}</text></g>`;
+        <text class="pt-label${lead}" x="${right ? cx - 14 : cx + 14}" y="${ly}" text-anchor="${right ? "end" : "start"}">${esc(p.name)}</text></g>`;
     }).join("")}
   </svg>`;
 }
@@ -208,7 +208,7 @@ function hbars() {
   const fmt = (v: number | null, x: ModelSummary) => (metric === "accuracy" ? fmtPct(v) : metric === "costPerCorrect" ? fmtCost(v, x.costUnit) : fmtMs(v));
   const rows = d.summary.filter(x => x.done > 0).sort((a, b) => ((a[metric] ?? Infinity) - (b[metric] ?? Infinity)) * (lower ? 1 : -1));
   const max = Math.max(...rows.map(r => r[metric] ?? 0), metric === "accuracy" ? 1 : 0);
-  return `<div class="hbars">${rows.map(r => `<div class="hbar">
+  return `<div class="hbars">${rows.map(r => `<div class="hbar ${r[metric] != null && r[metric] === rows[0][metric] ? "lead" : ""}">
       <span class="name" title="${esc(r.name)}">${esc(r.name)}</span>
       <span class="track"><i class="fill kind-${r.kind}" style="width:${max ? Math.max(1.5, ((r[metric] ?? 0) / max) * 100) : 0}%"></i></span>
       <b class="${r[metric] != null && r[metric] === rows[0][metric] ? "best" : ""}">${fmt(r[metric], r)}</b></div>`).join("")}
@@ -269,7 +269,7 @@ function drawMatrix() {
     <thead><tr><th>Question</th><th>Expected</th>${models.map(m => `<th>${esc(m.name)}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(it => `<tr><td class="txt"><p dir="auto">${esc(it.text)}</p><small>${esc(it.id)}</small></td>
       <td><code>${esc(it.answer)}</code></td>${models.map(m => cell(get(m.id, it.id))).join("")}</tr>`).join("")}</tbody></table></div>`
-    : `<div class="empty">${icon("search")}<p>No questions match this filter.</p></div>`;
+    : `<div class="empty"><p>No questions match this filter.</p></div>`;
 }
 
 function markdown() {

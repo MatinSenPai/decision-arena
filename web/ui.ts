@@ -50,7 +50,7 @@ const PATHS: Record<string, string> = {
 export const icon = (name: string, label?: string) =>
   `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${PATHS[name] ?? ""}</svg>`;
 
-export const LOGO = `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor" opacity=".12"/><path d="M8 22V10l8 6-8 6z" fill="var(--decision)"/><rect x="18" y="10" width="6" height="12" rx="1.5" fill="var(--llm)"/></svg>`;
+export const LOGO = `<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="6" width="11" height="11" fill="var(--red)"/><circle cx="17.5" cy="11.5" r="4.75" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 
 export const fmtPct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
 export const fmtMs = (v: number | null | undefined) => (v == null ? "—" : v >= 10000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v).toLocaleString("en-US")} ms`);

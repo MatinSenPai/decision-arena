@@ -7,7 +7,7 @@
 
 Put **decision models** (Jev, Laya, anything with a `/decisions`-style API) and **LLMs** (DeepSeek, GPT, Claude, Gemini, Llama…) on the same questions and see which one is more accurate, faster and cheaper, on **your** data.
 
-It's a local web app. You add providers and models in the UI, pick a dataset, press Start, and watch the leaderboard fill in live.
+It's a local web app. You add providers and models in the UI, write or import your questions, press Start, and watch the leaderboard fill in live.
 
 ![Results page](docs/results.png)
 
@@ -41,9 +41,17 @@ Anthropic uses its native Messages API. Every other LLM goes through the OpenAI 
 
 **Keys** are saved only in `data/settings.json` on your computer (owner-only file permissions, git-ignored). The browser never gets them back: the UI only knows whether a key is saved.
 
-## Datasets
+## Questions
 
-Two are included: `support-fa.jsonl` (Persian support tickets, 4 queues) and `yes-no-en.jsonl` (prompt injection, anger, bug reports). Import your own from the **Run** page, as JSONL or a JSON array:
+Questions live in sets. Two are included: `support-fa` (Persian support tickets, 4 queues) and `yes-no-en` (prompt injection, anger, bug reports). Open **Questions** to make your own:
+
+- **Write one:** the text, the question, the options, and which option is correct. **Try on models** asks your models before you save it. ⌘/Ctrl+Enter adds it and keeps the form for the next one.
+- **Paste many:** one shared question and options, then one `text | answer` per line. Or paste JSON.
+- **Generate:** describe what you want and an LLM drafts questions. You tick the ones to keep.
+
+![Questions page](docs/questions.png)
+
+Sets are plain files in `datasets/`, as JSONL or a JSON array, so you can also import or edit them directly:
 
 ```json
 {"id": "t-01", "text": "I was charged twice", "question": "Which queue should handle this?",
@@ -78,7 +86,7 @@ The code is plain TypeScript that Node runs directly, and the server strips type
 | `src/bench.ts` | datasets, the runner, the leaderboard maths (shared with the UI) |
 | `src/server.ts` | local server and JSON API |
 | `src/store.ts` | settings, datasets and runs on disk |
-| `web/` | the UI |
+| `web/` | the UI; its visual rules are in [DESIGN.md](DESIGN.md) |
 
 Settings: `PORT` (default 5177), `NO_OPEN=1` to skip opening the browser, `ARENA_DATA` to keep data elsewhere.
 
@@ -86,7 +94,7 @@ Settings: `PORT` (default 5177), `NO_OPEN=1` to skip opening the browser, `ARENA
 
 ### فارسی
 
-این برنامه مدل‌های تصمیم‌گیر (مثل Jev و Laya) رو با LLMها (مثل DeepSeek و GPT) روی سؤال‌های خودت مقایسه می‌کنه: دقت، سرعت و هزینه. فقط Node.js نسخه‌ی 24.2 یا بالاتر لازمه. `npm start` رو بزن، برنامه تو مرورگر باز می‌شه و مدل‌ها و کلیدها رو از صفحه‌ی Models اضافه می‌کنی. کلیدها فقط روی کامپیوتر خودت ذخیره می‌شن.
+این برنامه مدل‌های تصمیم‌گیر (مثل Jev و Laya) رو با LLMها (مثل DeepSeek و GPT) روی سؤال‌های خودت مقایسه می‌کنه: دقت، سرعت و هزینه. فقط Node.js نسخه‌ی 24.2 یا بالاتر لازمه. `npm start` رو بزن، برنامه تو مرورگر باز می‌شه، مدل‌ها و کلیدها رو از صفحه‌ی Models اضافه می‌کنی و سؤال‌ها رو از صفحه‌ی Questions: تک‌تک، دسته‌ای، یا با کمک یه LLM. کلیدها فقط روی کامپیوتر خودت ذخیره می‌شن.
 
 ## License
 

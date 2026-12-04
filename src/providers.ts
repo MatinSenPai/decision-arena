@@ -148,6 +148,24 @@ export async function ask(m: ModelConfig, c: Connection, item: Item, signal?: Ab
   return { answer, ms: Math.round(ms), inTok, outTok, cost, costUnit };
 }
 
+/** Free-form chat completion, for drafting questions. */
+export async function complete(m: ModelConfig, c: Connection, system: string, user: string): Promise<string> {
+  const p = preset(c.preset);
+  if (p.chatApi === "demo") {
+    const ex = [["My card was charged twice this month.", "billing"], ["The app crashes when I open settings.", "technical"], ["Refund me and also fix the login bug!", "human"], ["Do you have a student discount?", "billing"], ["Great service, thanks!", "other"]];
+    const n = Number(user.match(/Write (\d+)/)?.[1] ?? 5);
+    return JSON.stringify(Array.from({ length: n }, (_, i) => ({ text: `${ex[i % ex.length][0]}${i >= ex.length ? ` (${i + 1})` : ""}`, question: "Which support queue should handle this message?",
+      options: { billing: "Payment, invoice or refund", technical: "Something is broken", human: "Several problems, needs a person", other: "None of these" }, answer: ex[i % ex.length][1] })));
+  }
+  const timeout = Math.max(m.timeoutSec ?? 120, 180);
+  if (p.chatApi === "anthropic") {
+    const { data } = await post(join(c.baseUrl, m.path ?? "messages"), { model: m.model, max_tokens: 8000, system, messages: [{ role: "user", content: user }], ...m.extra }, authHeaders(c, "anthropic"), timeout);
+    return (data.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+  }
+  const { data } = await post(join(c.baseUrl, m.path ?? "chat/completions"), { model: m.model, messages: [{ role: "system", content: system }, { role: "user", content: user }], ...m.extra }, authHeaders(c, "openai"), timeout);
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
 /** Model ids the provider offers, for the picker. Missing endpoints just return []. */
 export async function listModels(c: Connection, kind: "decision" | "chat"): Promise<string[]> {
   const p = preset(c.preset);

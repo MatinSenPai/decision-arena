@@ -1,12 +1,12 @@
 // Everything on disk: settings (with keys) in data/, datasets in datasets/, runs in data/runs/.
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parseDataset } from "./bench.ts";
+import { parseDataset, validateItem } from "./bench.ts";
 import type { Item, Result, RunMeta, Settings } from "./types.ts";
 
 export const ROOT = resolve(import.meta.dirname, "..");
 const DATA = process.env.ARENA_DATA ?? join(ROOT, "data");
-const DATASETS = join(ROOT, "datasets");
+const DATASETS = process.env.ARENA_DATASETS ?? join(ROOT, "datasets"); // tests point this at a temp dir
 const RUNS = join(DATA, "runs");
 const SETTINGS = join(DATA, "settings.json");
 
@@ -51,6 +51,27 @@ export function saveDataset(name: string, text: string): { file: string; items: 
   const items = parseDataset(text, file.replace(/\.jsonl$/, "")); // refuse to store anything that will not run
   writeFileSync(join(DATASETS, file), items.map(i => JSON.stringify(i)).join("\n") + "\n");
   return { file, items: items.length };
+}
+
+/** Replaces a dataset's questions. Every item must be valid and ids unique, so a saved set always runs. */
+export function writeItems(name: string, raw: unknown[]): number {
+  if (!SAFE.test(name) || !/\.jsonl?$/.test(name)) throw new Error("bad dataset name");
+  if (!existsSync(join(DATASETS, name))) throw new Error("no such dataset");
+  const ids = new Set<string>();
+  const items = raw.map((x, i) => {
+    const v = validateItem(x, `q-${String(i + 1).padStart(3, "0")}`);
+    if (!v.ok) throw new Error(`question ${i + 1}: ${v.reason}`);
+    if (ids.has(v.item.id)) throw new Error(`question ${i + 1}: duplicate id ${v.item.id}`);
+    ids.add(v.item.id);
+    return v.item;
+  });
+  writeFileSync(join(DATASETS, name), items.map(i => JSON.stringify(i)).join("\n") + (items.length ? "\n" : ""));
+  return items.length;
+}
+
+export function deleteDataset(name: string): void {
+  if (!SAFE.test(name) || !/\.jsonl?$/.test(name)) throw new Error("bad dataset name");
+  rmSync(join(DATASETS, name));
 }
 
 const runDir = (id: string) => {

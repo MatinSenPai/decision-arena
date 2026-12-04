@@ -6,8 +6,8 @@ import { join, extname } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { PRESETS, ask, listModels, preset } from "./providers.ts";
-import { runAll, summarize } from "./bench.ts";
+import { PRESETS, ask, complete, listModels, preset } from "./providers.ts";
+import { extractObjects, runAll, summarize, validateItem } from "./bench.ts";
 import * as store from "./store.ts";
 import type { Connection, ModelConfig, Result, RunMeta, Settings } from "./types.ts";
 
@@ -41,6 +41,7 @@ function startRun(dataset: string, modelIds: string[]): RunMeta {
     if (preset(c.preset).keyHint && !c.apiKey) throw new HttpError(400, `${m.name}: add an API key for ${c.label} first`);
   }
   const items = store.loadDataset(dataset);
+  if (!items.length) throw new HttpError(400, "this dataset has no questions yet");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
   const meta: RunMeta = {
     id: `${stamp}-${randomUUID().slice(0, 6)}`, dataset, started: new Date().toISOString(), finished: null, status: "running", total: items.length,
@@ -138,6 +139,12 @@ function serveStatic(res: ServerResponse, path: string) {
   res.end(body);
 }
 
+const GEN_SYSTEM = `You write test questions for comparing decision models with LLMs on classification.
+Return ONLY a JSON array, no prose. Each element:
+{"text": "<the input to classify, in the language the user asks for>", "question": "<the question, in English>", "type": "choice", "options": {"<short_snake_case_key>": "<short English description>"}, "answer": "<the correct key>"}
+For yes/no questions use "type": "noul" and options exactly {"true": "...", "false": "..."}.
+Rules: 2 to 6 options; exactly one clearly correct answer that a careful human would agree with; vary length, tone and difficulty; include some tricky but fair cases.`;
+
 const SAMPLE = { id: "test", text: "I was charged twice for my subscription.", question: "Which support queue should handle this message?", type: "choice" as const,
   options: { billing: "Payment, invoice, price or refund", technical: "Something in the app is broken" }, answer: "billing" };
 
@@ -181,7 +188,52 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     try { return send(res, 200, store.saveDataset(String(name || "dataset"), String(text || ""))); }
     catch (e) { throw new HttpError(400, (e as Error).message); }
   }
-  if ((m = p.match(/^\/api\/datasets\/([\w.-]+)$/))) return send(res, 200, store.loadDataset(m[1]));
+  if ((m = p.match(/^\/api\/datasets\/([\w.-]+)$/))) {
+    if (method === "GET") return send(res, 200, store.loadDataset(m[1]));
+    if (method === "DELETE") { store.deleteDataset(m[1]); return send(res, 200, { ok: true }); }
+    if (method === "PUT") {
+      const { items } = await readJson(req);
+      if (!Array.isArray(items)) throw new HttpError(400, "items must be a list");
+      try { return send(res, 200, { items: store.writeItems(m[1], items) }); }
+      catch (e) { throw new HttpError(400, (e as Error).message); }
+    }
+  }
+  if (p === "/api/try" && method === "POST") {
+    // one question on several models at once, for checking a question before a full run
+    const { item, models } = await readJson(req);
+    const v = validateItem(item, "try");
+    if (!v.ok) throw new HttpError(400, v.reason);
+    const s = store.loadSettings();
+    const picked = s.models.filter(x => Array.isArray(models) && models.includes(x.id));
+    return send(res, 200, await Promise.all(picked.map(async x => {
+      const c = s.connections.find(c => c.id === x.connection);
+      try {
+        if (!c) throw new Error("provider deleted");
+        const a = await ask({ ...x, timeoutSec: Math.min(x.timeoutSec ?? 60, 60) }, c, v.item);
+        return { model: x.id, ...a, correct: a.answer === v.item.answer, error: null };
+      } catch (e) { return { model: x.id, answer: null, correct: false, error: (e as Error).message }; }
+    })));
+  }
+  if (p === "/api/generate" && method === "POST") {
+    const { model, prompt, count } = await readJson(req);
+    const s = store.loadSettings();
+    const x = s.models.find(mm => mm.id === model);
+    const c = x && s.connections.find(cc => cc.id === x.connection);
+    if (!x || !c || x.kind !== "chat") throw new HttpError(400, "pick an LLM to write the questions");
+    if (!String(prompt || "").trim()) throw new HttpError(400, "describe the questions you want");
+    const n = Math.max(1, Math.min(50, Number(count) || 10));
+    try {
+      const text = await complete(x, c, GEN_SYSTEM, `Write ${n} test questions.\n\n${String(prompt).slice(0, 4000)}`);
+      const raw = extractObjects(text);
+      const items = [], problems: string[] = [];
+      for (const [i, o] of raw.entries()) {
+        const v = validateItem(o, `gen-${i + 1}`);
+        if (v.ok) items.push(v.item); else problems.push(`#${i + 1}: ${v.reason}`);
+      }
+      if (!items.length) problems.unshift("The model did not return any usable questions.");
+      return send(res, 200, { items, problems });
+    } catch (e) { throw new HttpError(502, (e as Error).message); }
+  }
   if (p === "/api/runs" && method === "GET") return send(res, 200, store.listRuns());
   if (p === "/api/runs" && method === "POST") {
     const { dataset, models } = await readJson(req);

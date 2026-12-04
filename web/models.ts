@@ -33,15 +33,15 @@ function draw() {
   <div class="stack">
     <section class="card" aria-labelledby="h-conn">
       <div class="card-head"><h2 id="h-conn">Providers</h2><p>${s.connections.length} connected</p><span class="spacer"></span>
-        <button class="btn sm" id="add-conn" type="button">${icon("plus")}Add provider</button></div>
-      <div class="card-body">${s.connections.length ? `<div class="conn-list">${s.connections.map(connCard).join("")}</div>` : `<div class="empty">${icon("key")}<p>No providers yet.</p></div>`}</div>
+        <button class="btn sm" id="add-conn" type="button">Add provider</button></div>
+      <div class="card-body">${s.connections.length ? `<div class="conn-list">${s.connections.map(connCard).join("")}</div>` : `<div class="empty"><p>No providers yet.</p></div>`}</div>
       ${editing?.type === "conn" ? connEditor(s.connections.find(c => c.id === editing!.id)) : ""}
     </section>
     <section class="card" aria-labelledby="h-models">
       <div class="card-head"><h2 id="h-models">Models</h2><p>${s.models.filter(m => m.enabled !== false).length} of ${s.models.length} enabled</p><span class="spacer"></span>
-        <button class="btn sm" id="add-model" type="button" ${s.connections.length ? "" : "disabled"}>${icon("plus")}Add model</button></div>
+        <button class="btn sm" id="add-model" type="button" ${s.connections.length ? "" : "disabled"}>Add model</button></div>
       ${editing?.type === "model" ? modelEditor(s.models.find(m => m.id === editing!.id)) : ""}
-      ${s.models.length ? modelTable() : `<div class="empty">${icon("bolt")}<p>No models yet. Add a provider first, then a model.</p></div>`}
+      ${s.models.length ? modelTable() : `<div class="empty"><p>No models yet. Add a provider first, then a model.</p></div>`}
     </section>
   </div>`;
   wire();
@@ -49,13 +49,13 @@ function draw() {
 
 function connCard(c: PubConn) {
   const p = presetOf(c);
-  const key = !p.keyHint ? `<span class="badge">No key needed</span>` : c.hasKey ? `<span class="badge ok">${icon("check")}Key saved</span>` : `<span class="badge bad">${icon("alert")}Key missing</span>`;
+  const key = !p.keyHint ? `<span class="badge">No key needed</span>` : c.hasKey ? `<span class="badge ok">Key saved</span>` : `<span class="badge bad">${icon("alert")}Key missing</span>`;
   const used = s.models.filter(m => m.connection === c.id).length;
   return `<div class="conn">
     <div class="row"><b>${esc(c.label)}</b><span class="spacer"></span>${key}</div>
-    <div class="url">${esc(p.id === "demo" ? "Runs offline, answers are fake" : c.baseUrl)}</div>
+    ${p.id === "demo" ? "" : `<div class="url">${esc(c.baseUrl)}</div>`}
     <div class="row"><small class="muted">${esc(p.label)} · ${used} model${used === 1 ? "" : "s"}</small><span class="spacer"></span>
-      <button class="btn sm ghost" data-edit-conn="${esc(c.id)}" type="button">${icon("edit")}Edit</button></div>
+      <button class="btn sm ghost" data-edit-conn="${esc(c.id)}" type="button">Edit</button></div>
   </div>`;
 }
 
@@ -83,12 +83,12 @@ function connEditor(c?: PubConn) {
     <label class="field" id="key-field" ${p.keyHint ? "" : "hidden"}><span>API key</span>
       <input name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${c?.hasKey ? "Saved. Leave blank to keep it" : "Paste your key"}">
       <small>${c?.hasKey ? `<label class="row"><input type="checkbox" name="removeKey"> Remove the saved key</label>` : "Stored only on this computer."}</small></label>
-    <details class="adv"><summary>${icon("chevron")}Advanced</summary><div>
+    <details class="adv"><summary>Advanced</summary><div>
       <label class="field"><span>Extra headers (JSON)</span><textarea name="headers" rows="3" spellcheck="false" placeholder='{"api-key": "...", "HTTP-Referer": "..."}'>${c?.headers ? esc(JSON.stringify(c.headers, null, 2)) : ""}</textarea>
         <small>For gateways like Azure that use their own auth header.</small></label>
     </div></details>
     <div class="row">
-      <button class="btn primary" type="submit">${icon("check")}${c ? "Save" : "Add provider"}</button>
+      <button class="btn primary" type="submit">${c ? "Save" : "Add provider"}</button>
       <button class="btn ghost" type="button" data-cancel>Cancel</button><span class="spacer"></span>
       ${c ? `<button class="btn danger" type="button" id="del-conn">${icon("trash")}Delete</button>` : ""}
     </div>
@@ -115,7 +115,7 @@ function modelTable() {
         <td class="r num">${m.price ? `${m.price.input} · ${m.price.output} <span class="muted">${esc(m.price.currency)}</span>` : '<span class="muted">from provider</span>'}</td>
         <td class="r"><div class="row" style="justify-content:flex-end">
           <span class="test-out" data-out="${esc(m.id)}" aria-live="polite"></span>
-          <button class="btn sm" data-test="${esc(m.id)}" type="button">${icon("bolt")}Test</button>
+          <button class="btn sm" data-test="${esc(m.id)}" type="button">Test</button>
           <button class="btn sm ghost icon-only" data-edit-model="${esc(m.id)}" type="button" aria-label="Edit ${esc(m.name)}">${icon("edit")}</button>
           <button class="btn sm ghost icon-only danger" data-del-model="${esc(m.id)}" type="button" aria-label="Delete ${esc(m.name)}">${icon("trash")}</button>
         </div></td></tr>`;
@@ -138,7 +138,7 @@ function modelEditor(m?: ModelConfig) {
     <div class="grid-2">
       <label class="field"><span>Model id</span><div class="input-btn">
         <input name="model" class="mono" required list="model-ids" value="${esc(m?.model ?? "")}" placeholder="e.g. typesafe/jev-1.14" autocomplete="off" spellcheck="false">
-        <button class="btn" type="button" id="load-ids">${icon("refresh")}Load list</button></div>
+        <button class="btn" type="button" id="load-ids">Load list</button></div>
         <datalist id="model-ids"></datalist><small id="ids-help">Type it, or load the provider's list.</small></label>
       <label class="field"><span>Display name</span><input name="name" value="${esc(m?.name ?? "")}" placeholder="Shown in results" autocomplete="off"></label>
     </div>
@@ -148,7 +148,7 @@ function modelEditor(m?: ModelConfig) {
       <label class="field"><span>Currency</span><input name="cur" value="${esc(m?.price?.currency ?? "USD")}" autocomplete="off"></label>
     </div>
     <small class="muted">Leave prices empty if the provider reports what it charged (Paasta does). Otherwise cost shows as —.</small>
-    <details class="adv"><summary>${icon("chevron")}Advanced</summary><div>
+    <details class="adv"><summary>Advanced</summary><div>
       <div class="grid-3">
         <label class="field"><span>Parallel requests</span><input name="concurrency" type="number" min="1" max="64" value="${m?.concurrency ?? 4}"></label>
         <label class="field"><span>Timeout (seconds)</span><input name="timeout" type="number" min="5" max="900" value="${m?.timeoutSec ?? 120}"></label>
@@ -158,8 +158,8 @@ function modelEditor(m?: ModelConfig) {
         <small>Merged into every request body, e.g. to turn reasoning off.</small></label>
     </div></details>
     <div class="row">
-      <button class="btn primary" type="submit">${icon("check")}${m ? "Save" : "Add model"}</button>
-      <button class="btn" type="button" id="test-form">${icon("bolt")}Test</button>
+      <button class="btn primary" type="submit">${m ? "Save" : "Add model"}</button>
+      <button class="btn" type="button" id="test-form">Test</button>
       <button class="btn ghost" type="button" data-cancel>Cancel</button>
       <span class="test-out" id="form-out" aria-live="polite"></span>
     </div>
